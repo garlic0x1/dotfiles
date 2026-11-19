@@ -231,17 +231,24 @@
 (use-package gnuplot
   :ensure t)
 
-(if (display-graphic-p)
-    (use-package git-gutter-fringe
+(cl-flet ((disable-in-tramp ()
+            (when (file-remote-p default-directory)
+              (git-gutter-mode 0))))
+  (if (display-graphic-p)
+      (use-package git-gutter-fringe
+        :ensure t
+        :config
+        (git-gutter:start-update-timer)
+        (global-git-gutter-mode 1)
+        (add-hook 'find-file-hook #'disable-in-tramp)
+        (add-hook 'dired-mode-hook #'disable-in-tramp) )
+    (use-package git-gutter
       :ensure t
       :config
       (git-gutter:start-update-timer)
-      (global-git-gutter-mode 1))
-  (use-package git-gutter
-    :ensure t
-    :config
-    (git-gutter:start-update-timer)
-    (global-git-gutter-mode 1)))
+      (global-git-gutter-mode 1)
+      (add-hook 'find-file-hook #'disable-in-tramp)
+      (add-hook 'dired-mode-hook #'disable-in-tramp))))
 
 (when (not (display-graphic-p))
   (use-package clipetty
