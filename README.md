@@ -8,6 +8,12 @@
 
 # Modules 
 
+## Shared agent skills
+
+`make stow` links every skill in `agents/.agents/skills/` into both `~/.agents/skills/` (discovered natively by Pi, Antigravity, Codex, etc.) and `~/.claude/skills/` (for Claude Code). Local unmanaged directories such as `~/.claude/skills/synced/` and third-party skills in `~/.agents/skills/` stay untouched and out of Git.
+
+To add a skill, create `agents/.agents/skills/<name>/SKILL.md` and run `make stow`.
+
 ## Emacs
 
 [Evil](https://github.com/emacs-evil/evil) config for Lisp development, plugins managed by [Elpaca](https://github.com/progfolio/elpaca)
