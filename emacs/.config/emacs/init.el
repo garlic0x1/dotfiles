@@ -87,20 +87,12 @@
   :ensure t
   :hook (smartparens-enabled . evil-smartparens-mode))
 
-(if (display-graphic-p)
-    (use-package corfu
-      :ensure t
-      :custom (corfu-auto t)
-      :config
-      (global-corfu-mode)
-      (setq tab-always-indent 'complete))
-  (use-package corfu-terminal
-    :ensure t
-    :custom (corfu-auto t)
-    :config
-    (corfu-terminal-mode +1)
-    (global-corfu-mode)
-    (setq tab-always-indent 'complete)))
+(use-package corfu
+  :ensure t
+  :custom (corfu-auto t)
+  :config
+  (global-corfu-mode)
+  (setq tab-always-indent 'complete))
 
 (use-package savehist
   :config (savehist-mode))
@@ -139,15 +131,15 @@
          (ielm-mode . symbol-overlay-mode)
          (sly-mode . symbol-overlay-mode)))
 
-(when (display-graphic-p)
-  (use-package doom-modeline
-    :ensure t
-    :config
-    (doom-modeline-mode 1)
-    (line-number-mode)
-    (column-number-mode)
-    (setq doom-modeline-percent-position nil)
-    (setq doom-modeline-position-column-line-format '("%l:%c"))))
+(use-package doom-modeline
+  :ensure t
+  :config
+  (setq doom-modeline-icon (display-graphic-p))
+  (setq doom-modeline-percent-position nil)
+  (setq doom-modeline-position-column-line-format '("%l:%c"))
+  (doom-modeline-mode 1)
+  (line-number-mode)
+  (column-number-mode))
 
 (use-package modus-themes
   :ensure t)
@@ -169,11 +161,9 @@
       :init
       (auto-dark-mode 1))
   ;; xterm alternative
-  (progn 
-    (setq xterm-extra-capabilities '(reportBackground))
+  (progn
+    (setq xterm-extra-capabilities '(modifyOtherKeys setSelection getSelection reportBackground))
     (defun tty-dark-p ()
-      (when (and (current-idle-time) (not (input-pending-p)))
-        (xterm--query "\e]11;?\e\\" '(("\e]11;" . xterm--report-background-handler)) t))
       (if-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
           (color-dark-p (mapcar (lambda (c) (/ c 65535.0)) rgb))
         (eq 'dark (frame-parameter nil 'background-mode))))
@@ -181,7 +171,30 @@
       (let ((theme (if (tty-dark-p) 'modus-vivendi-tinted 'modus-operandi-tinted)))
         (unless (memq theme custom-enabled-themes)
           (modus-themes-select theme))))
-    (add-hook 'tty-setup-hook (lambda () (run-with-timer 0 1 'update-theme)))))
+    (defun query-tty-background ()
+      (when (and (tty-type)
+                 (not (input-pending-p))
+                 (fboundp 'xterm--report-background-handler)
+                 (functionp (lookup-key input-decode-map "\e]11;")))
+        (send-string-to-terminal "\e]11;?\e\\")))
+    (defun query-tty-background-on-focus ()
+      (when (frame-focus-state)
+        (query-tty-background)))
+    (defvar tty-theme-idle-timer nil)
+    (add-hook 'tty-setup-hook
+              (lambda ()
+                (when (fboundp 'xterm--report-background-handler)
+                  (define-key input-decode-map "\e]11;"
+                    (lambda (&optional _prompt)
+                      (xterm--report-background-handler)
+                      (update-theme)
+                      []))
+                  (update-theme)
+                  (add-function :after after-focus-change-function
+                                #'query-tty-background-on-focus)
+                  (unless tty-theme-idle-timer
+                    (setq tty-theme-idle-timer
+                          (run-with-idle-timer 2 t #'query-tty-background))))))))
 
 (when (display-graphic-p)
   (use-package vterm
@@ -267,7 +280,12 @@
 (when (not (display-graphic-p))
   (use-package clipetty
     :ensure t
-    :hook (after-init . global-clipetty-mode)))
+    :hook (after-init . global-clipetty-mode))
+
+  (use-package kkp
+    :ensure t
+    :config
+    (global-kkp-mode +1)))
 
 (use-package magit
   :ensure t)
@@ -338,6 +356,9 @@
 ;; fancy scrolling
 (setq scroll-conservatively 101)
 (setq scroll-margin 2)
+
+;; mouse and trackpad scrolling in terminal
+(unless (display-graphic-p) (xterm-mouse-mode 1))
 
 ;; overflowing long lines
 (setq-default truncate-lines t)
