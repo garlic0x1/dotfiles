@@ -20,6 +20,10 @@
 
 (setq use-package-always-ensure nil)
 
+;; don't append custom parameters to this file
+(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
+(load custom-file :noerror)
+
 ;;--------------;;
 ;; Early Extras ;;
 ;;--------------;;
@@ -144,19 +148,23 @@
   (column-number-mode))
 
 (use-package modus-themes
-  :ensure t)
+  :ensure t
+  :demand t)
 
-(use-package doom-themes
-  :ensure t)
+(use-package doric-themes
+  :ensure t
+  :demand t)
+
+(use-package ef-themes
+  :ensure t
+  :demand t)
 
 (if (display-graphic-p)
     (use-package auto-dark
       :ensure t
       :hook
-      ((auto-dark-dark-mode
-        . (lambda () (modus-themes-select 'modus-vivendi-tinted)))
-       (auto-dark-light-mode
-        . (lambda () (modus-themes-select 'modus-operandi-tinted))))
+      ((auto-dark-dark-mode  . (lambda () (apply-theme 'dark)))
+       (auto-dark-light-mode . (lambda () (apply-theme 'light))))
       :custom
       (custom-safe-themes t)
       (auto-dark-allow-osascript t)
@@ -167,11 +175,9 @@
     (setq xterm-extra-capabilities '(modifyOtherKeys setSelection getSelection reportBackground))
     (defvar tty-theme-timer nil)
     (defun update-theme ()
-      (let ((theme (if (eq 'dark (terminal-parameter nil 'background-mode))
-                       'modus-vivendi
-                     'modus-operandi-tinted)))
-        (unless (memq theme custom-enabled-themes)
-          (modus-themes-select theme))))
+      (apply-theme (if (eq 'dark (terminal-parameter nil 'background-mode))
+                       'dark
+                     'light)))
     (defun setup-tty-theme ()
       (when (fboundp 'xterm--report-background-handler)
         (let ((evil-inhibit-esc t))
@@ -351,13 +357,72 @@
 (set-face-attribute 'default nil :height 140)
 (ignore-errors (set-face-attribute 'default nil :font "SF Mono-16"))
 
+;;--------;;
+;; Themes ;;
+;;--------;;
+
+(defconst available-dark-themes
+  (append (seq-filter (lambda (th) (string-prefix-p "modus-vivendi" (symbol-name th))) modus-themes-items)
+          doric-themes-dark-themes
+          ef-themes-dark-themes)
+  "Allowed dark themes (Modus, Doric, and Ef).")
+
+(defconst available-light-themes
+  (append (seq-filter (lambda (th) (string-prefix-p "modus-operandi" (symbol-name th))) modus-themes-items)
+          doric-themes-light-themes
+          ef-themes-light-themes)
+  "Allowed light themes (Modus, Doric, and Ef).")
+
+(defvar current-theme-appearance nil)
+
+(defun select-theme (theme)
+  (unless (memq theme custom-enabled-themes)
+    (mapc #'disable-theme custom-enabled-themes)
+    (cond
+     ((memq theme doric-themes-collection) (doric-themes-load-theme theme))
+     (t (modus-themes-load-theme theme)))))
+
+(defcustom dark-theme 'modus-vivendi
+  "Dark theme to use (Modus, Doric, or Ef)."
+  :type `(choice ,@(mapcar (lambda (th) `(const ,th)) available-dark-themes))
+  :group 'faces
+  :set (lambda (sym val)
+         (set-default sym val)
+         (when (eq current-theme-appearance 'dark)
+           (run-at-time 0 nil #'apply-theme 'dark))))
+
+(defcustom light-theme 'modus-operandi-tinted
+  "Light theme to use (Modus, Doric, or Ef)."
+  :type `(choice ,@(mapcar (lambda (th) `(const ,th)) available-light-themes))
+  :group 'faces
+  :set (lambda (sym val)
+         (set-default sym val)
+         (when (eq current-theme-appearance 'light)
+           (run-at-time 0 nil #'apply-theme 'light))))
+
+(defun apply-theme (appearance)
+  (setq current-theme-appearance appearance)
+  (select-theme (if (eq appearance 'dark) dark-theme light-theme)))
+
+(defun set-dark-theme (theme)
+  "Select a dark THEME (Modus, Doric, or Ef) and save it to `custom-file'."
+  (interactive
+   (list (intern (completing-read "Dark theme: " available-dark-themes nil t))))
+  (customize-save-variable 'dark-theme theme)
+  (when (eq current-theme-appearance 'dark)
+    (apply-theme 'dark)))
+
+(defun set-light-theme (theme)
+  "Select a light THEME (Modus, Doric, or Ef) and save it to `custom-file'."
+  (interactive
+   (list (intern (completing-read "Light theme: " available-light-themes nil t))))
+  (customize-save-variable 'light-theme theme)
+  (when (eq current-theme-appearance 'light)
+    (apply-theme 'light)))
+
 ;;------;;
 ;; Misc ;;
 ;;------;;
-
-;; don't append custom parameters to this file
-(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
-(load custom-file :noerror)
 
 ;; get rid of plugin warnings
 (setq warning-minimum-level :emergency)
