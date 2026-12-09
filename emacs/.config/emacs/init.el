@@ -380,6 +380,7 @@
   "Allowed light themes (Modus, Doric, and Ef).")
 
 (defvar current-theme-appearance nil)
+(defvar theme-previewing nil)
 
 (defun select-theme (theme)
   (unless (memq theme custom-enabled-themes)
@@ -388,43 +389,86 @@
      ((memq theme doric-themes-collection) (doric-themes-load-theme theme))
      (t (modus-themes-load-theme theme)))))
 
+(defun theme-option-set (sym val)
+  (let ((changed (not (and (boundp sym) (eq (default-value sym) val))))
+        (appearance (if (eq sym 'dark-theme) 'dark 'light)))
+    (set-default sym val)
+    (when (and changed (not theme-previewing) (eq current-theme-appearance appearance))
+      (run-at-time 0 nil #'apply-theme appearance))))
+
 (defcustom dark-theme 'modus-vivendi
   "Dark theme to use (Modus, Doric, or Ef)."
   :type `(choice ,@(mapcar (lambda (th) `(const ,th)) available-dark-themes))
   :group 'faces
-  :set (lambda (sym val)
-         (set-default sym val)
-         (when (eq current-theme-appearance 'dark)
-           (run-at-time 0 nil #'apply-theme 'dark))))
+  :set #'theme-option-set)
 
 (defcustom light-theme 'modus-operandi-tinted
   "Light theme to use (Modus, Doric, or Ef)."
   :type `(choice ,@(mapcar (lambda (th) `(const ,th)) available-light-themes))
   :group 'faces
-  :set (lambda (sym val)
-         (set-default sym val)
-         (when (eq current-theme-appearance 'light)
-           (run-at-time 0 nil #'apply-theme 'light))))
+  :set #'theme-option-set)
 
 (defun apply-theme (appearance)
   (setq current-theme-appearance appearance)
-  (select-theme (if (eq appearance 'dark) dark-theme light-theme)))
+  (unless theme-previewing
+    (select-theme (if (eq appearance 'dark) dark-theme light-theme))))
 
-(defun set-dark-theme (theme)
-  "Select a dark THEME (Modus, Doric, or Ef) and save it to `custom-file'."
-  (interactive
-   (list (intern (completing-read "Dark theme: " available-dark-themes nil t))))
-  (customize-save-variable 'dark-theme theme)
-  (when (eq current-theme-appearance 'dark)
-    (apply-theme 'dark)))
+(defun read-theme (prompt themes default)
+  (require 'consult)
+  (let ((theme-previewing t)
+        (saved-theme (car custom-enabled-themes))
+        (candidates (mapcar #'symbol-name themes)))
+    (consult--read
+     candidates
+     :prompt prompt
+     :require-match t
+     :category 'theme
+     :sort nil
+     :default (symbol-name default)
+     :lookup (lambda (selected &rest _)
+               (when (member selected candidates)
+                 (intern-soft selected)))
+     :state (lambda (action theme)
+              (with-selected-window (or (active-minibuffer-window)
+                                        (selected-window))
+                (pcase action
+                  ('preview (when theme (select-theme theme)))
+                  ('return (when (and (null theme) saved-theme)
+                             (select-theme saved-theme)))))))))
 
-(defun set-light-theme (theme)
-  "Select a light THEME (Modus, Doric, or Ef) and save it to `custom-file'."
+(defun current-appearance ()
+  (or current-theme-appearance (frame-parameter nil 'background-mode)))
+
+(defun set-theme (theme)
+  "Select a THEME for the current appearance and save it to `custom-file'."
   (interactive
-   (list (intern (completing-read "Light theme: " available-light-themes nil t))))
-  (customize-save-variable 'light-theme theme)
-  (when (eq current-theme-appearance 'light)
-    (apply-theme 'light)))
+   (list (if (eq (current-appearance) 'dark)
+             (read-theme "Dark theme: " available-dark-themes dark-theme)
+           (read-theme "Light theme: " available-light-themes light-theme))))
+  (customize-save-variable (if (eq (current-appearance) 'dark) 'dark-theme 'light-theme) theme)
+  (select-theme theme))
+
+(defun random-theme ()
+  "Pick a random theme for the current appearance and save it to `custom-file'."
+  (interactive)
+  (let* ((darkp (eq (current-appearance) 'dark))
+         (current (if darkp dark-theme light-theme))
+         (pool (remq current (if darkp available-dark-themes available-light-themes)))
+         (theme (nth (random (length pool)) pool)))
+    (set-theme theme)
+    (message "Theme set to %s" theme)))
+
+(defun uninteractive (sym)
+  (when (commandp sym)
+    (let ((fn (symbol-function sym)))
+      (if (autoloadp fn)
+          (progn
+            (fset sym (list 'autoload (nth 1 fn) (nth 2 fn) nil (nth 4 fn)))
+            (eval-after-load (nth 1 fn) `(uninteractive ',sym)))
+        (fset sym (lambda (&rest args) (apply fn args)))))))
+
+(dolist (cmd '(load-theme disable-theme enable-theme customize-themes consult-theme toggle-theme theme-choose-variant modus-themes-select modus-themes-select-dark modus-themes-select-light modus-themes-toggle modus-themes-rotate modus-themes-rotate-dark modus-themes-rotate-light modus-themes-load-random modus-themes-load-random-dark modus-themes-load-random-light doric-themes-select doric-themes-toggle doric-themes-rotate doric-themes-rotate-dark doric-themes-rotate-light doric-themes-load-random doric-themes-load-random-dark doric-themes-load-random-light ef-themes-select ef-themes-select-dark ef-themes-select-light ef-themes-toggle ef-themes-rotate ef-themes-load-random ef-themes-load-random-dark ef-themes-load-random-light))
+  (uninteractive cmd))
 
 ;;------;;
 ;; Misc ;;
