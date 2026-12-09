@@ -1,3 +1,5 @@
+;;; ... -*- lexical-binding: t -*-
+
 ;;-------------------;;
 ;; Setup use-package ;;
 ;;-------------------;;
@@ -163,38 +165,24 @@
   ;; xterm alternative
   (progn
     (setq xterm-extra-capabilities '(modifyOtherKeys setSelection getSelection reportBackground))
-    (defun tty-dark-p ()
-      (if-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
-          (color-dark-p (mapcar (lambda (c) (/ c 65535.0)) rgb))
-        (eq 'dark (frame-parameter nil 'background-mode))))
     (defun update-theme ()
-      (let ((theme (if (tty-dark-p) 'modus-vivendi-tinted 'modus-operandi-tinted)))
+      (let ((theme (if (eq 'dark (terminal-parameter nil 'background-mode))
+                       'modus-vivendi-tinted
+                     'modus-operandi-tinted)))
         (unless (memq theme custom-enabled-themes)
           (modus-themes-select theme))))
-    (defun query-tty-background ()
-      (when (and (tty-type)
-                 (not (input-pending-p))
-                 (fboundp 'xterm--report-background-handler)
-                 (functionp (lookup-key input-decode-map "\e]11;")))
-        (send-string-to-terminal "\e]11;?\e\\")))
-    (defun query-tty-background-on-focus ()
-      (when (frame-focus-state)
-        (query-tty-background)))
-    (defvar tty-theme-idle-timer nil)
-    (add-hook 'tty-setup-hook
-              (lambda ()
-                (when (fboundp 'xterm--report-background-handler)
-                  (define-key input-decode-map "\e]11;"
-                    (lambda (&optional _prompt)
-                      (xterm--report-background-handler)
-                      (update-theme)
-                      []))
-                  (update-theme)
-                  (add-function :after after-focus-change-function
-                                #'query-tty-background-on-focus)
-                  (unless tty-theme-idle-timer
-                    (setq tty-theme-idle-timer
-                          (run-with-idle-timer 2 t #'query-tty-background))))))))
+    (defun refresh-tty-theme ()
+      (when (and (tty-type) (current-idle-time) (not (input-pending-p)) (fboundp 'xterm--query))
+        (let ((xterm-query-timeout nil))
+          (xterm--query "\e]11;?\e\\"
+                        (list (cons "\e]11;"
+                                    (lambda ()
+                                      (xterm--report-background-handler)
+                                      (when-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
+                                        (apply #'xterm--set-background-mode rgb))
+                                      (update-theme))))))))
+    (add-hook 'tty-setup-hook #'update-theme)
+    (run-with-timer 2 2 #'refresh-tty-theme)))
 
 (when (display-graphic-p)
   (use-package vterm
