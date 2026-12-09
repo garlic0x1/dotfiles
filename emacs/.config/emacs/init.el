@@ -206,6 +206,10 @@
                    (or (null pending) (> (float-time (time-since pending)) 5.0)))
           (set-terminal-parameter nil 'tty-theme-pending (current-time))
           (send-string-to-terminal "\e]11;?\e\\"))))
+    (with-eval-after-load 'term
+      ;; term-raw-map skips ESC O and ESC [ for terminal escape sequences,
+      ;; but binds ESC ] to term-send-raw-meta, which intercepts OSC 11 replies.
+      (define-key term-raw-map "\e]" nil))
     (add-hook 'tty-setup-hook #'setup-tty-theme)
     (when (tty-type)
       (setup-tty-theme))
