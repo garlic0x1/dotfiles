@@ -66,7 +66,7 @@
          (rustic-mode . hungry-delete-mode))
   :config (setq hungry-delete-join-reluctantly t))
 
-(setq evil-want-keybinding nil)
+(setq evil-want-integration t evil-want-keybinding nil)
 
 (use-package evil
   :ensure t
@@ -155,36 +155,33 @@
 (use-package doom-themes
   :ensure t)
 
-(when (display-graphic-p)
-  (use-package auto-dark
-    :ensure t
-    :hook
-    ((auto-dark-dark-mode
-      . (lambda () (modus-themes-select 'modus-vivendi-tinted)))
-     (auto-dark-light-mode
-      . (lambda () (modus-themes-select 'modus-operandi-tinted))))
-    :custom
-    (custom-safe-themes t)
-    (auto-dark-allow-osascript t)
-    :init
-    (auto-dark-mode 1)))
-
-(unless (display-graphic-p)
-  (setq xterm-extra-capabilities '(reportBackground))
-
-  (defun tty-dark-p ()
-    (when (and (current-idle-time) (not (input-pending-p)))
-      (xterm--query "\e]11;?\e\\" '(("\e]11;" . xterm--report-background-handler)) t))
-    (if-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
-        (color-dark-p (mapcar (lambda (c) (/ c 65535.0)) rgb))
-      (eq 'dark (frame-parameter nil 'background-mode))))
-  
-  (defun update-theme ()
-    (let ((theme (if (tty-dark-p) 'modus-vivendi-tinted 'modus-operandi-tinted)))
-      (unless (memq theme custom-enabled-themes)
-        (modus-themes-select theme))))
-
-  (add-hook 'tty-setup-hook (lambda () (run-with-timer 0 1 'update-theme))))
+(if (display-graphic-p)
+    (use-package auto-dark
+      :ensure t
+      :hook
+      ((auto-dark-dark-mode
+        . (lambda () (modus-themes-select 'modus-vivendi-tinted)))
+       (auto-dark-light-mode
+        . (lambda () (modus-themes-select 'modus-operandi-tinted))))
+      :custom
+      (custom-safe-themes t)
+      (auto-dark-allow-osascript t)
+      :init
+      (auto-dark-mode 1))
+  ;; xterm alternative
+  (progn 
+    (setq xterm-extra-capabilities '(reportBackground))
+    (defun tty-dark-p ()
+      (when (and (current-idle-time) (not (input-pending-p)))
+        (xterm--query "\e]11;?\e\\" '(("\e]11;" . xterm--report-background-handler)) t))
+      (if-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
+          (color-dark-p (mapcar (lambda (c) (/ c 65535.0)) rgb))
+        (eq 'dark (frame-parameter nil 'background-mode))))
+    (defun update-theme ()
+      (let ((theme (if (tty-dark-p) 'modus-vivendi-tinted 'modus-operandi-tinted)))
+        (unless (memq theme custom-enabled-themes)
+          (modus-themes-select theme))))
+    (add-hook 'tty-setup-hook (lambda () (run-with-timer 0 1 'update-theme)))))
 
 (when (display-graphic-p)
   (use-package vterm
@@ -271,6 +268,9 @@
   (use-package clipetty
     :ensure t
     :hook (after-init . global-clipetty-mode)))
+
+(use-package magit
+  :ensure t)
 
 ;;-----;;
 ;; Org ;;

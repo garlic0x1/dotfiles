@@ -26,9 +26,13 @@ fi
 
 # Custom Variables
 export PATH=~/.local/bin/:$PATH
-export EDITOR=nvim
-export VISUAL=nvim
+export EDITOR='emacsclient -t -a ""'
+export VISUAL="$EDITOR"
 export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+
+# Emacs: always use a persistent daemon (started on first use)
+alias emacs='emacsclient -t -a ""'
+alias magit='emacsclient -t -a "" --eval "(progn (magit-status \"$PWD\") (delete-other-windows))"'
 
 # Dedupe $PATH
 typeset -U PATH
