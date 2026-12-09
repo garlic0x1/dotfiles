@@ -82,7 +82,9 @@
   (evil-set-undo-system 'undo-redo)
   (define-key evil-window-map "w" 'other-frame)
   (define-key evil-window-map "b" 'xref-go-back)
-  (define-key evil-motion-state-map "C-w b" nil))
+  (define-key evil-motion-state-map "C-w b" nil)
+  (evil-define-key 'insert eshell-mode-map (kbd "RET") #'eshell-send-input)
+  (evil-define-key 'insert inferior-emacs-lisp-mode-map (kbd "RET") #'ielm-return))
 
 (use-package evil-collection
   :ensure t
