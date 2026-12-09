@@ -169,6 +169,23 @@
     :init
     (auto-dark-mode 1)))
 
+(unless (display-graphic-p)
+  (setq xterm-extra-capabilities '(reportBackground))
+
+  (defun tty-dark-p ()
+    (when (and (current-idle-time) (not (input-pending-p)))
+      (xterm--query "\e]11;?\e\\" '(("\e]11;" . xterm--report-background-handler)) t))
+    (if-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
+        (color-dark-p (mapcar (lambda (c) (/ c 65535.0)) rgb))
+      (eq 'dark (frame-parameter nil 'background-mode))))
+  
+  (defun update-theme ()
+    (let ((theme (if (tty-dark-p) 'modus-vivendi-tinted 'modus-operandi-tinted)))
+      (unless (memq theme custom-enabled-themes)
+        (modus-themes-select theme))))
+
+  (add-hook 'tty-setup-hook (lambda () (run-with-timer 0 1 'update-theme))))
+
 (when (display-graphic-p)
   (use-package vterm
     :ensure t
@@ -300,7 +317,7 @@
 ;; slim down GUI
 (menu-bar-mode -1)
 (tool-bar-mode -1)
-(scroll-bar-mode -1)
+(ignore-errors (scroll-bar-mode -1))
 (global-display-line-numbers-mode 0)
 
 ;; big and pretty font

@@ -24,7 +24,7 @@ require("lazy").setup({
     config = function()
       require("modus-themes").setup({
         style = "auto",
-        variant = "tinted", -- "default", "tinted", "deuteranopia", "tritanopia"
+        variant = "default", -- "default", "tinted", "deuteranopia", "tritanopia"
       })
 
       vim.cmd("colorscheme modus")
