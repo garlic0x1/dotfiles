@@ -161,62 +161,6 @@
   :ensure t
   :demand t)
 
-(if (display-graphic-p)
-    (use-package auto-dark
-      :ensure t
-      :hook
-      ((auto-dark-dark-mode  . (lambda () (apply-theme 'dark)))
-       (auto-dark-light-mode . (lambda () (apply-theme 'light))))
-      :custom
-      (custom-safe-themes t)
-      (auto-dark-allow-osascript t)
-      :init
-      (auto-dark-mode 1))
-  ;; xterm alternative
-  (progn
-    (setq xterm-extra-capabilities '(modifyOtherKeys setSelection getSelection reportBackground))
-    (defvar tty-theme-timer nil)
-    (defun update-theme ()
-      (apply-theme (if (eq 'dark (terminal-parameter nil 'background-mode))
-                       'dark
-                     'light)))
-    (defun setup-tty-theme ()
-      (when (fboundp 'xterm--report-background-handler)
-        (let ((evil-inhibit-esc t))
-          (define-key input-decode-map "\e]11;"
-            (lambda (&optional _prompt)
-              (set-terminal-parameter nil 'tty-theme-pending nil)
-              (let ((xterm-query-timeout 0.2))
-                (xterm--report-background-handler))
-              (when-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
-                (apply #'xterm--set-background-mode rgb))
-              (update-theme)
-              [])))
-        (set-terminal-parameter nil 'tty-theme-handler t))
-      (update-theme))
-    (defun refresh-tty-theme ()
-      (let ((pending (terminal-parameter nil 'tty-theme-pending)))
-        (when (and (tty-type)
-                   (current-idle-time)
-                   (not (input-pending-p))
-                   (null this-command)
-                   (zerop (recursion-depth))
-                   (not (active-minibuffer-window))
-                   (terminal-parameter nil 'tty-theme-handler)
-                   (or (null pending) (> (float-time (time-since pending)) 5.0)))
-          (set-terminal-parameter nil 'tty-theme-pending (current-time))
-          (send-string-to-terminal "\e]11;?\e\\"))))
-    (with-eval-after-load 'term
-      ;; term-raw-map skips ESC O and ESC [ for terminal escape sequences,
-      ;; but binds ESC ] to term-send-raw-meta, which intercepts OSC 11 replies.
-      (define-key term-raw-map "\e]" nil))
-    (add-hook 'tty-setup-hook #'setup-tty-theme)
-    (when (tty-type)
-      (setup-tty-theme))
-    (when (timerp tty-theme-timer)
-      (cancel-timer tty-theme-timer))
-    (setq tty-theme-timer (run-with-timer 1 1 #'refresh-tty-theme))))
-
 (when (display-graphic-p)
   (use-package vterm
     :ensure t
@@ -469,6 +413,62 @@
 
 (dolist (cmd '(load-theme disable-theme enable-theme customize-themes consult-theme toggle-theme theme-choose-variant modus-themes-select modus-themes-select-dark modus-themes-select-light modus-themes-toggle modus-themes-rotate modus-themes-rotate-dark modus-themes-rotate-light modus-themes-load-random modus-themes-load-random-dark modus-themes-load-random-light doric-themes-select doric-themes-toggle doric-themes-rotate doric-themes-rotate-dark doric-themes-rotate-light doric-themes-load-random doric-themes-load-random-dark doric-themes-load-random-light ef-themes-select ef-themes-select-dark ef-themes-select-light ef-themes-toggle ef-themes-rotate ef-themes-load-random ef-themes-load-random-dark ef-themes-load-random-light))
   (uninteractive cmd))
+
+(if (display-graphic-p)
+    (use-package auto-dark
+      :ensure t
+      :hook
+      ((auto-dark-dark-mode  . (lambda () (apply-theme 'dark)))
+       (auto-dark-light-mode . (lambda () (apply-theme 'light))))
+      :custom
+      (custom-safe-themes t)
+      (auto-dark-allow-osascript t)
+      :init
+      (auto-dark-mode 1))
+  ;; xterm alternative
+  (progn
+    (setq xterm-extra-capabilities '(modifyOtherKeys setSelection getSelection reportBackground))
+    (defvar tty-theme-timer nil)
+    (defun update-theme ()
+      (apply-theme (if (eq 'dark (terminal-parameter nil 'background-mode))
+                       'dark
+                     'light)))
+    (defun setup-tty-theme ()
+      (when (fboundp 'xterm--report-background-handler)
+        (let ((evil-inhibit-esc t))
+          (define-key input-decode-map "\e]11;"
+            (lambda (&optional _prompt)
+              (set-terminal-parameter nil 'tty-theme-pending nil)
+              (let ((xterm-query-timeout 0.2))
+                (xterm--report-background-handler))
+              (when-let* ((rgb (terminal-parameter nil 'xterm--background-color)))
+                (apply #'xterm--set-background-mode rgb))
+              (update-theme)
+              [])))
+        (set-terminal-parameter nil 'tty-theme-handler t))
+      (update-theme))
+    (defun refresh-tty-theme ()
+      (let ((pending (terminal-parameter nil 'tty-theme-pending)))
+        (when (and (tty-type)
+                   (current-idle-time)
+                   (not (input-pending-p))
+                   (null this-command)
+                   (zerop (recursion-depth))
+                   (not (active-minibuffer-window))
+                   (terminal-parameter nil 'tty-theme-handler)
+                   (or (null pending) (> (float-time (time-since pending)) 5.0)))
+          (set-terminal-parameter nil 'tty-theme-pending (current-time))
+          (send-string-to-terminal "\e]11;?\e\\"))))
+    (with-eval-after-load 'term
+      ;; term-raw-map skips ESC O and ESC [ for terminal escape sequences,
+      ;; but binds ESC ] to term-send-raw-meta, which intercepts OSC 11 replies.
+      (define-key term-raw-map "\e]" nil))
+    (add-hook 'tty-setup-hook #'setup-tty-theme)
+    (when (tty-type)
+      (setup-tty-theme))
+    (when (timerp tty-theme-timer)
+      (cancel-timer tty-theme-timer))
+    (setq tty-theme-timer (run-with-timer 1 1 #'refresh-tty-theme))))
 
 ;;------;;
 ;; Misc ;;
