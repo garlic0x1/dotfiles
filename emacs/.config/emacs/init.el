@@ -496,6 +496,15 @@
 ;; Commands ;;
 ;;----------;;
 
+(defun quit-dwim ()
+  "Quit the minibuffer from anywhere, close `*Completions*', else `keyboard-quit.'"
+  (interactive)
+  (cond
+   ((region-active-p) (keyboard-quit))
+   ((derived-mode-p 'completion-list-mode) (delete-completion-window))
+   ((> (minibuffer-depth) 0) (abort-recursive-edit))
+   (t (keyboard-quit))))
+
 (defun vterm-new ()
   "Create a new `vterm' buffer."
   (interactive)
@@ -644,6 +653,12 @@
 ;; Keybindings ;;
 ;;-------------;;
 
+(keymap-global-set "C-g" #'quit-dwim)
+(keymap-global-set "<escape>" #'quit-dwim)
+
+(with-eval-after-load 'transient
+  (keymap-set transient-map "<escape>" #'transient-quit-one))
+
 (define-key emacs-lisp-mode-map (kbd "C-c C-c") 'eval-last-sexp)
 (define-key emacs-lisp-mode-map (kbd "C-c C-k") 'eval-buffer)
 
@@ -654,8 +669,6 @@
                             ,(car binding)
                             ,(cadr binding)))
              bindings)))
-
-(global-set-key (kbd "<escape>") 'keyboard-escape-quit)
 
 (defvar custom-emulation-keymap
   (let ((map (make-sparse-keymap)))
