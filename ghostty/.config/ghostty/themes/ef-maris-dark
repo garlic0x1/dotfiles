@@ -1,0 +1,38 @@
+# Ef-Maris-Dark Colors
+background = #131c2b
+foreground = #eaedef
+selection-background = #183c65
+selection-foreground = #eaedef
+cursor-color = #8fdfff
+
+# black
+palette = 0=#131c2b
+palette = 8=#4a5664
+
+# red
+palette = 1=#ff6f6f
+palette = 9=#ff7a5f
+
+# green
+palette = 2=#41bf4f
+palette = 10=#30c489
+
+# yellow
+palette = 3=#d0d24f
+palette = 11=#f0c060
+
+# blue
+palette = 4=#57b0ff
+palette = 12=#70a0ff
+
+# magenta
+palette = 5=#f59acf
+palette = 13=#cf90ff
+
+# cyan
+palette = 6=#2fd0db
+palette = 14=#65d5a8
+
+# white
+palette = 7=#969faf
+palette = 15=#eaedef
